@@ -96,6 +96,28 @@ class NewsScraperAuthorTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["author"], "")
 
+    def test_inline_markup_does_not_join_adjacent_words(self):
+        # Guardian paragraphs wrap names and links in inline elements. Stripping
+        # each text node must not concatenate the words on either side of it.
+        html = """
+        <html><body>
+        <div class="article-body-viewer-selector">
+          <p>The <a href="https://example.com/chatbot">chatbot</a>, a product of
+          <b>Musk</b>’s company <a href="https://example.com/xai">xAI</a>, has
+          been generating images.</p>
+        </div>
+        </body></html>
+        """
+
+        result = self.extract_with_html(html)
+
+        self.assertIsNotNone(result)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(
+            result[0]["content"],
+            "The chatbot, a product of Musk’s company xAI, has been generating images.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

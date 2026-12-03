@@ -1,10 +1,21 @@
 import os
+import re
 import requests
 from bs4 import BeautifulSoup
 from synapse.utils.logger import get_logger
 from synapse.utils.llm_utils import generate_content
 
 logger = get_logger(__name__)
+
+
+def paragraph_text(paragraph):
+    # Inline elements (links, bold names) split a paragraph into several text
+    # nodes. Join the nodes with a space so adjacent words stay separated,
+    # collapse the resulting whitespace, then re-attach punctuation that ended
+    # up separated from the word it belongs to.
+    text = " ".join(paragraph.get_text(" ").split())
+    return re.sub(r"\s+([,.;:!?%’])", r"\1", text)
+
 
 class NewsScraper:
     def __init__(self):
@@ -45,7 +56,7 @@ class NewsScraper:
                         soup = BeautifulSoup(content_response.text, 'html.parser')
                         author_el = soup.select_one('address a[rel="author"]') or soup.select_one('a[rel="author"]')
                         author = author_el.get_text(strip=True) if author_el else ""
-                        content = "\n".join(p.get_text(strip=True)
+                        content = "\n".join(paragraph_text(p)
                         for p in soup.select('div.article-body-viewer-selector p'))
                         news_summary = generate_content(prompt_name = "summary_prompt", article = content)
                         main_data.append({
