@@ -38,14 +38,14 @@ class NewsScraper:
             return "".join(part.text for part in parts if hasattr(part, "text"))
 
         main_data = []
-        self.base_url = self.base_url + f"&from-date={date}&to-date={date}"
+        request_url = f"{self.base_url}&from-date={date}&to-date={date}"
         try:
-            response = requests.get(self.base_url)
+            response = requests.get(request_url)
             if response.status_code == 200:
                 data = response.json()
                 total_pages = data["response"]["pages"]
                 for page in range(1, total_pages + 1):
-                    response = requests.get(self.base_url + f"&page={page}")
+                    response = requests.get(request_url + f"&page={page}")
                     data = response.json()
                     for article in data["response"]["results"]:
                         title = article["webTitle"]

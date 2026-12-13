@@ -119,5 +119,40 @@ class NewsScraperAuthorTests(unittest.TestCase):
         )
 
 
+class NewsScraperReuseTests(unittest.TestCase):
+    def test_reusing_scraper_does_not_append_duplicate_date_parameters(self):
+        # NewsScraper.extract() used to append the date to self.base_url, so a
+        # second call on the same scraper sent two from-date/to-date pairs and
+        # the stale date from the first call was still in the request.
+        api_urls = []
+
+        def fake_get(url, *args, **kwargs):
+            if "content.guardianapis.com" in url:
+                api_urls.append(url)
+                return FakeResponse(payload=API_PAYLOAD)
+            return FakeResponse(
+                text=(
+                    "<html><body><div class='article-body-viewer-selector'>"
+                    "<p>Body.</p></div></body></html>"
+                )
+            )
+
+        with patch.object(get_news.requests, "get", side_effect=fake_get), patch.object(
+            get_news, "generate_content", return_value=fake_llm_response()
+        ):
+            scraper = get_news.NewsScraper()
+            scraper.extract("2026-11-06")
+            first_call_urls = len(api_urls)
+            scraper.extract("2026-11-07")
+
+        second_call_urls = api_urls[first_call_urls:]
+        self.assertTrue(second_call_urls)
+        for url in second_call_urls:
+            self.assertEqual(url.count("from-date="), 1, url)
+            self.assertEqual(url.count("to-date="), 1, url)
+            self.assertIn("from-date=2026-11-07", url)
+            self.assertNotIn("2026-11-06", url)
+
+
 if __name__ == "__main__":
     unittest.main()
